@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Case Management'">Case Management</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="nav(active)" class="top">
+    <div class="logo">Case Management</div>
+    <nav>
+        <a th:href="@{/}" th:classappend="${active == 'home'} ? 'on'">My Work
+            <span class="badge-count" th:if="${unreadCount != null and unreadCount > 0}" th:text="${unreadCount}"></span></a>
+        <a th:href="@{/cases}" th:classappend="${active == 'cases'} ? 'on'">Cases</a>
+        <a sec:authorize="hasRole('CASE_ADMIN')" th:href="@{/cases/new}" th:classappend="${active == 'new'} ? 'on'">New Case</a>
+        <a sec:authorize="hasRole('USER_ADMIN')" th:href="@{/admin/users}" th:classappend="${active == 'users'} ? 'on'">Users</a>
+        <a sec:authorize="hasRole('USER_ADMIN')" th:href="@{/admin/audit}" th:classappend="${active == 'audit'} ? 'on'">Audit Log</a>
+        <a th:href="@{/rules}" th:classappend="${active == 'rules'} ? 'on'">Rules</a>
+    </nav>
+    <div class="who">
+        <a th:href="@{/account}" style="color:#fff" th:text="${me != null ? me.fullName() + ' (' + me.username() + ')' : ''}">user</a>
+        <form th:action="@{/logout}" method="post"><button type="submit">Sign out</button></form>
+    </div>
+</header>
+
+<div th:fragment="flash">
+    <div class="flash ok" th:if="${success}" th:text="${success}"></div>
+    <div class="flash warn" th:if="${warnings}">
+        <ul><li th:each="w : ${warnings}" th:text="${w}"></li></ul>
+    </div>
+    <div class="flash err" th:if="${errors}">
+        <ul><li th:each="e : ${errors}" th:text="${e}"></li></ul>
+    </div>
+</div>
+</body>
+</html>

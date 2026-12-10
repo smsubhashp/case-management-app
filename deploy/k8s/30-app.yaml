@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: case-app
+  namespace: case-mgmt
+  labels: { app: case-app }
+spec:
+  # no "replicas" here on purpose: the HorizontalPodAutoscaler (40-hpa.yaml) owns the pod count (1..3).
+  # Setting it would reset the count to that value on every `kubectl apply`.
+  selector:
+    matchLabels: { app: case-app }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: case-app }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001            # "app" group in the image: can write /app/data
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: case-app
+          image: case-management-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8090 }]
+          envFrom:
+            - configMapRef: { name: case-app-config }
+          env:
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: username } }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: password } }
+            - name: APP_USERS_SEED_PASSWORD
+              valueFrom: { secretKeyRef: { name: case-app-secrets, key: seed-password } }
+          # CPU request is what the autoscaler measures against
+          resources:
+            # sized so 3 pods + PostgreSQL + Kubernetes fit in a 4 GB Docker Desktop VM
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { cpu: "2", memory: 900Mi }        # burst CPU speeds up JVM/Kogito start
+          # generous timeouts: on a busy node a slow answer must not get a healthy pod killed
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60          # up to 5 minutes to start (slower while other pods are busy)
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6           # ~2 minutes unresponsive before a restart
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+            - { name: rules, mountPath: /app/rules, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: case-app-data }
+        # rules/*.drl as a ConfigMap: `update-rules.ps1` replaces it, Kubernetes refreshes the files in every
+        # pod (~1 min) and the app hot-reloads them - no restart, no new image.
+        - name: rules
+          configMap: { name: case-rules }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: case-app
+  namespace: case-mgmt
+spec:
+  selector: { app: case-app }
+  ports: [{ name: http, port: 80, targetPort: http }]

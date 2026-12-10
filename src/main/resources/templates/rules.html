@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Rules')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('rules')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="row" style="justify-content:space-between">
+        <div>
+            <h1>Business rules (Drools)</h1>
+            <p class="sub">Every <code>*.drl</code> file in <code th:text="${rs.folder()}"></code> is compiled at runtime.
+                Add or edit a file and it is picked up automatically within a few seconds. No rebuild or restart needed.</p>
+        </div>
+        <form sec:authorize="hasRole('USER_ADMIN')" method="post" th:action="@{/admin/rules/reload}">
+            <button class="btn primary" type="submit">Reload now</button></form>
+    </div>
+
+    <div class="card">
+        <div class="row">
+            <span class="status" th:classappend="${rs.healthy()} ? 'st-closed' : 'st-bad'"
+                  th:text="${rs.healthy()} ? 'Active' : 'Attention needed'"></span>
+            <span class="muted">Version <b th:text="${rs.version()}"></b> · loaded <span th:text="${@fmt.dt(rs.loadedAt())}"></span>
+                · last check <span th:text="${@fmt.dt(rs.lastAttemptAt())}"></span></span>
+        </div>
+        <div class="flash err" th:if="${!rs.errors().isEmpty()}" style="margin-top:12px">
+            <b>The latest rule files did not compile, so the previous rules are still in use:</b>
+            <ul><li th:each="e : ${rs.errors()}" th:text="${e}"></li></ul>
+        </div>
+    </div>
+
+    <div class="grid g2">
+        <div class="card">
+            <h2>Files</h2>
+            <table>
+                <thead><tr><th>File</th><th>Size</th><th>Modified</th></tr></thead>
+                <tbody><tr th:each="f : ${rs.files()}">
+                    <td><code th:text="${f.name()}"></code></td>
+                    <td class="num small" th:text="${@fmt.size(f.sizeBytes())}"></td>
+                    <td class="small" th:text="${@fmt.dt(f.lastModified())}"></td></tr></tbody>
+            </table>
+            <p class="empty" th:if="${rs.files().isEmpty()}">No rule files found.</p>
+        </div>
+        <div class="card">
+            <h2>Active rules (<span th:text="${rs.ruleNames().size()}"></span>)</h2>
+            <ul class="small" style="margin:0;padding-left:18px"><li th:each="r : ${rs.ruleNames()}" th:text="${r}"></li></ul>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Writing a rule</h2>
+        <p class="small">Each rule matches a <code>CaseContext</code> fact. Output with <code>$c.allow(nextStatus)</code>,
+            <code>$c.block(reason)</code>, <code>$c.warn(message)</code> or <code>$c.assignTo(user)</code>.
+            Case data is available as <code>attributes["category"]</code>, <code>["priority"]</code>, <code>["daysUntilDue"]</code>,
+            <code>["documentCount"]</code>, <code>["supportingDocumentCount"]</code> and more. See <code>SETUP_README.md</code>.</p>
+<pre class="code">package com.example.caseapp.rules.custom;
+import com.example.caseapp.rules.CaseContext;
+
+rule "HR cases need a description"
+when
+    $c : CaseContext( action == "SUBMIT", attributes["category"] == "HR",
+                      attributes["description"] == null || attributes["description"] == "" )
+then
+    $c.block("HR cases must include a description.");
+    $c.fired(drools.getRule().getName());
+end</pre>
+    </div>
+</main>
+</body>
+</html>

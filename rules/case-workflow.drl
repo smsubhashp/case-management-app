@@ -1,0 +1,207 @@
+package com.example.caseapp.rules;
+
+import com.example.caseapp.rules.CaseContext;
+
+// =====================================================================================
+//  Case Management - core workflow rules (BRD section 8, Technical design section 6)
+//
+//  This file is loaded at RUNTIME from the rules folder (app.rules.dir, default ./rules).
+//  Edit it, or drop another *.drl file next to it, and the application recompiles all
+//  rules within a few seconds - no rebuild or restart. If a file does not compile, the
+//  previous rules stay active and the error is shown on the "Rules" page.
+//
+//  Fact:  CaseContext  (see README "Writing rules" for every field you can use)
+//  Output:
+//     $c.allow("NEXT_STATUS" or null)   the action is legal
+//     $c.block("reason")                business-rule violation (wins over allow)
+//     $c.warn("message")                shown to the user, does not stop the action
+//     $c.assignTo("username")           routing decision for ROUTE_* actions
+//
+//  DEFAULT-DENY: an action runs only if some rule allowed it AND no rule blocked it.
+//  Actions: SUBMIT, EDIT, CANCEL, APPROVE, RETURN, REJECT, RETRY_ARCHIVE (users)
+//           VALIDATE_SUBMISSION, ARCHIVE, COMPLETE_ARCHIVE, ROUTE_FIRST_APPROVER,
+//           ROUTE_FINAL_APPROVER (called by the BPMN process as user "system")
+// =====================================================================================
+
+// ------------------------------------------------------------------ ALLOW: case creator
+
+rule "Allow submit of draft or returned case by its creator"
+when
+    $c : CaseContext( action == "SUBMIT",
+                      status == "DRAFT" || status == "RETURNED_FOR_CHANGES",
+                      actorRoles contains "CASE_ADMIN", actorId == creatorId )
+then
+    $c.allow("PENDING_FIRST_APPROVAL");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow edit of draft or returned case by its creator"
+when
+    $c : CaseContext( action == "EDIT",
+                      status == "DRAFT" || status == "RETURNED_FOR_CHANGES",
+                      actorRoles contains "CASE_ADMIN", actorId == creatorId )
+then
+    $c.allow(null);
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow cancel of draft or returned case by its creator"
+when
+    $c : CaseContext( action == "CANCEL",
+                      status == "DRAFT" || status == "RETURNED_FOR_CHANGES",
+                      actorRoles contains "CASE_ADMIN", actorId == creatorId )
+then
+    $c.allow("CANCELLED");
+    $c.fired(drools.getRule().getName());
+end
+
+// ------------------------------------------------------------------ ALLOW: approvers
+
+rule "Allow first approver decisions"
+when
+    $c : CaseContext( action == "APPROVE" || action == "RETURN" || action == "REJECT",
+                      status == "PENDING_FIRST_APPROVAL", actorRoles contains "FIRST_APPROVER" )
+then
+    $c.allow($c.getAction().equals("APPROVE") ? "PENDING_FINAL_APPROVAL"
+           : $c.getAction().equals("RETURN") ? "RETURNED_FOR_CHANGES" : "REJECTED");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow final approver decisions"
+when
+    $c : CaseContext( action == "APPROVE" || action == "RETURN" || action == "REJECT",
+                      status == "PENDING_FINAL_APPROVAL", actorRoles contains "SECOND_APPROVER" )
+then
+    $c.allow($c.getAction().equals("APPROVE") ? "APPROVED_PENDING_ARCHIVAL"
+           : $c.getAction().equals("RETURN") ? "RETURNED_FOR_CHANGES" : "REJECTED");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow manual archive retry by case creator or final approver"
+when
+    $c : CaseContext( action == "RETRY_ARCHIVE", status == "ARCHIVAL_FAILED",
+                      actorRoles contains "SECOND_APPROVER" || (actorRoles contains "CASE_ADMIN" && actorId == creatorId) )
+then
+    $c.allow(null);
+    $c.fired(drools.getRule().getName());
+end
+
+// ------------------------------------------------------------------ ALLOW: workflow engine (system)
+
+rule "Allow the process to validate a submission"
+when
+    $c : CaseContext( action == "VALIDATE_SUBMISSION", actorRoles contains "SYSTEM" )
+then
+    $c.allow(null);
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow the process to archive an approved case"
+when
+    $c : CaseContext( action == "ARCHIVE", actorRoles contains "SYSTEM",
+                      status == "APPROVED_PENDING_ARCHIVAL" || status == "ARCHIVAL_FAILED" )
+then
+    $c.allow(null);
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow the process to close a case after archive confirmation"
+when
+    $c : CaseContext( action == "COMPLETE_ARCHIVE", actorRoles contains "SYSTEM",
+                      status == "APPROVED_PENDING_ARCHIVAL" || status == "ARCHIVAL_FAILED" )
+then
+    $c.allow("ARCHIVED_CLOSED");
+    $c.fired(drools.getRule().getName());
+end
+
+// ------------------------------------------------------------------ BLOCK: business rules
+
+rule "Block submission when mandatory data is missing"
+when
+    $c : CaseContext( action == "SUBMIT" || action == "VALIDATE_SUBMISSION", mandatoryMetadataComplete == false )
+then
+    $c.block("Required case metadata is incomplete (title, category, priority and subject/party are mandatory).");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block submission without required documents"
+when
+    $c : CaseContext( action == "SUBMIT" || action == "VALIDATE_SUBMISSION", requiredDocumentsPresent == false )
+then
+    $c.block("Required documents are missing: at least one 'Primary Draft' document is needed.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block approval by the case creator"
+when
+    $c : CaseContext( action == "APPROVE", actorId != null, actorId == creatorId, allowSelfApproval == false )
+then
+    $c.block("The case creator cannot approve their own case.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block final approval by the same person who gave first approval"
+when
+    $c : CaseContext( action == "APPROVE", status == "PENDING_FINAL_APPROVAL",
+                      firstApproverId != null, actorId == firstApproverId )
+then
+    $c.block("The first approver cannot also give final approval (separation of duties).");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block decision by someone other than the assigned approver"
+when
+    $c : CaseContext( action == "APPROVE" || action == "RETURN" || action == "REJECT",
+                      assignedApproverId != null, actorId != assignedApproverId )
+then
+    $c.block("This task is assigned to " + $c.getAssignedApproverId() + ".");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block return or reject without a comment"
+when
+    $c : CaseContext( action == "RETURN" || action == "REJECT", commentPresent == false )
+then
+    $c.block("A comment describing the reason is required to return or reject a case.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block final approval of changed document versions"
+when
+    $c : CaseContext( action == "APPROVE", status == "PENDING_FINAL_APPROVAL", approvedVersionsMatchCurrent == false )
+then
+    $c.block("The current document versions differ from the versions approved by the first approver.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block edits of locked (approved) content"
+when
+    $c : CaseContext( action == "EDIT", locked == true )
+then
+    $c.block("Approved content is locked and cannot be modified.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Allow archival only after final approval"
+when
+    $c : CaseContext( action == "ARCHIVE", finalApprovalComplete == false )
+then
+    $c.block("Final approval is required before archival.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block archival when approved versions changed"
+when
+    $c : CaseContext( action == "ARCHIVE", approvedVersionsMatchCurrent == false )
+then
+    $c.block("The current document versions do not match the approved versions.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Block closure without archive confirmation"
+when
+    $c : CaseContext( action == "COMPLETE_ARCHIVE", archiveConfirmed == false )
+then
+    $c.block("A case cannot close until archival success is confirmed.");
+    $c.fired(drools.getRule().getName());
+end

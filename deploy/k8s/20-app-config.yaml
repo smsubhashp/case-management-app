@@ -1,0 +1,28 @@
+# Non-secret settings. Secrets (DB password, seed password) come from Secret "case-app-secrets" (deploy.ps1).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: case-app-config
+  namespace: case-mgmt
+data:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/casedb
+  APP_RULES_DIR: /app/rules
+  APP_RULES_RELOAD_INTERVAL_MS: "5000"
+  APP_USERS_CSV_PATH: /app/data/users.csv
+  APP_ARCHIVE_SIMULATED_FOLDER: /app/data/archive
+  APP_ARCHIVE_MAX_ATTEMPTS: "4"
+  APP_ARCHIVE_RETRY_DELAY: PT30S
+  SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"   # public traffic arrives via Cloudflare over HTTPS
+---
+# Shared by all pods: users.csv (user maintenance) and the simulated archive output.
+# Single-node clusters (Docker Desktop, minikube, kind): ReadWriteOnce works because all pods run on one node.
+# Multi-node clusters: use a ReadWriteMany storage class (EFS, Azure Files, Filestore, NFS) - set storageClassName.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: case-app-data
+  namespace: case-mgmt
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests: { storage: 1Gi }

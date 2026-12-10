@@ -1,0 +1,39 @@
+package com.example.caseapp.rules.routing;
+
+import com.example.caseapp.rules.CaseContext;
+
+// =====================================================================================
+//  Example "decision" rules. Copy this file to start your own rule set.
+//
+//  - attributes["..."] gives you case data: category, priority, subjectParty, title,
+//    documentCount, supportingDocumentCount, daysUntilDue, submissionRound, createdBy
+//  - ROUTE_FIRST_APPROVER / ROUTE_FINAL_APPROVER are asked by the BPMN process when a
+//    case enters an approval stage. $c.assignTo("user") makes that user the assignee
+//    (only used when the case creator did not pick an approver explicitly).
+// =====================================================================================
+
+rule "Route Finance cases to approver1 for first approval"
+when
+    $c : CaseContext( action == "ROUTE_FIRST_APPROVER", attributes["category"] == "Finance" )
+then
+    $c.assignTo("approver1");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Warn when the due date is close"
+when
+    $c : CaseContext( action == "SUBMIT" || action == "APPROVE",
+                      attributes["daysUntilDue"] != null, attributes["daysUntilDue"] < 3 )
+then
+    $c.warn("Due in " + $c.attr("daysUntilDue") + " day(s) - please prioritise.");
+    $c.fired(drools.getRule().getName());
+end
+
+rule "Critical cases need a supporting document"
+when
+    $c : CaseContext( action == "SUBMIT", attributes["priority"] == "Critical",
+                      attributes["supportingDocumentCount"] == 0 )
+then
+    $c.block("Critical cases need at least one supporting document (evidence) before submission.");
+    $c.fired(drools.getRule().getName());
+end

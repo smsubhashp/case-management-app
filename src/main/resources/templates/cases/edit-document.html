@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Edit ' + ${doc.name})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('cases')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <p class="muted"><a th:href="@{/cases/{id}(id=${c.id})}" th:text="'← ' + ${c.caseNumber} + ' · ' + ${c.title}"></a></p>
+    <h1 th:text="${doc.name}"></h1>
+    <p class="sub">Currently v<span th:text="${doc.currentVersion}"></span>. Saving creates version
+        <b th:text="${doc.currentVersion + 1}"></b>; all previous versions are kept.</p>
+
+    <form class="card" method="post" th:action="@{/cases/{id}/documents/{d}/versions(id=${c.id},d=${doc.id})}" enctype="multipart/form-data">
+        <th:block th:if="${current != null and current.text}">
+            <h2>Edit text</h2>
+            <input type="hidden" name="filename" th:value="${current.originalFilename}">
+            <textarea class="editor" name="text" th:text="${current.textContent}"></textarea>
+            <p class="muted small">Or upload a replacement file instead (the uploaded file wins):</p>
+        </th:block>
+        <th:block th:unless="${current != null and current.text}">
+            <h2>Upload new version</h2>
+            <p class="muted small">This is a binary document; download it, edit it, and upload the new version.</p>
+        </th:block>
+        <input type="file" name="file">
+        <label>Change note</label><input type="text" name="note" maxlength="500" placeholder="What changed?">
+        <div class="row" style="margin-top:14px">
+            <button class="btn primary" type="submit">Save new version</button>
+            <a class="btn" th:href="@{/cases/{id}(id=${c.id})}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('New case')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('new')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>New case</h1>
+    <p class="sub">A unique Case ID and a dedicated case folder are created automatically. The case starts as <b>Draft</b>.</p>
+    <form class="card" method="post" th:action="@{/cases}" enctype="multipart/form-data">
+        <h2>Case metadata</h2>
+        <div class="grid g2">
+            <div><label>Title *</label><input type="text" name="title" required maxlength="200"></div>
+            <div><label>Subject / party *</label><input type="text" name="subjectParty" maxlength="200"></div>
+            <div><label>Category *</label>
+                <select name="category"><option value="">— select —</option>
+                    <option th:each="x : ${categories}" th:value="${x}" th:text="${x}"></option></select></div>
+            <div><label>Priority *</label>
+                <select name="priority"><option value="">— select —</option>
+                    <option th:each="x : ${priorities}" th:value="${x}" th:text="${x}"></option></select></div>
+            <div><label>Due date</label><input type="date" name="dueDate"></div>
+        </div>
+        <label>Description</label><textarea name="description" maxlength="4000"></textarea>
+        <h2 style="margin-top:20px">Approver assignment</h2>
+        <p class="muted small">Leave empty to send the task to everyone holding the role (group queue).</p>
+        <div class="grid g2">
+            <div><label>First approver</label>
+                <select name="firstApprover"><option value="">Any First Approver</option>
+                    <option th:each="u : ${firstApprovers}" th:value="${u.username()}" th:text="${u.fullName() + ' (' + u.username() + ')'}"></option></select></div>
+            <div><label>Second / final approver</label>
+                <select name="secondApprover"><option value="">Any Second Approver</option>
+                    <option th:each="u : ${secondApprovers}" th:value="${u.username()}" th:text="${u.fullName() + ' (' + u.username() + ')'}"></option></select></div>
+        </div>
+        <h2 style="margin-top:20px">Primary draft</h2>
+        <p class="muted small">Upload the first draft, or write it here. You can add supporting documents afterwards.</p>
+        <label>Upload file</label><input type="file" name="draftFile">
+        <label>…or write the draft</label><textarea class="editor" name="draftText" style="min-height:200px" placeholder="# Draft&#10;&#10;Write the first draft here (Markdown/plain text)…"></textarea>
+        <div class="row" style="margin-top:16px"><button class="btn primary" type="submit">Create case</button>
+            <a class="btn" th:href="@{/}">Cancel</a></div>
+    </form>
+</main>
+</body>
+</html>

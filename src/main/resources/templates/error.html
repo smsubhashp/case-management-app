@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${status} + ' · Case Management'">Error</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main>
+    <div class="card" style="max-width:560px;margin:60px auto">
+        <h1 th:text="${status == 403} ? 'Access denied' : (${status == 404} ? 'Page not found' : 'Something went wrong')">Error</h1>
+        <p class="muted" th:if="${status == 403}">Your role does not allow access to this page.</p>
+        <p class="muted" th:if="${status == 404}">The page you asked for does not exist.</p>
+        <p class="muted" th:if="${status != 403 and status != 404}">An unexpected error occurred (HTTP <span th:text="${status}"></span>). It has been logged.</p>
+        <a class="btn primary" th:href="@{/}">Back to My Work</a>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Case approval workflow (BRD Part 3, section 5). Generated layout; edit freely in a BPMN editor. -->
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:drools="http://www.jboss.org/drools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="caseApprovalDefinitions" exporter="case-management-app" targetNamespace="http://www.omg.org/bpmn20">
+  <bpmn2:itemDefinition id="_LongItem" structureRef="Long"/>
+  <bpmn2:itemDefinition id="_StringItem" structureRef="String"/>
+  <bpmn2:itemDefinition id="_BooleanItem" structureRef="Boolean"/>
+  <bpmn2:interface id="CaseProcessServiceInterface" name="com.example.caseapp.process.CaseProcessService" implementationRef="com.example.caseapp.process.CaseProcessService">
+    <bpmn2:operation id="op_archiveDocuments" name="archiveDocuments" implementationRef="archiveDocuments"/>
+    <bpmn2:operation id="op_initialise" name="initialise" implementationRef="initialise"/>
+    <bpmn2:operation id="op_lockApprovedVersions" name="lockApprovedVersions" implementationRef="lockApprovedVersions"/>
+    <bpmn2:operation id="op_markArchived" name="markArchived" implementationRef="markArchived"/>
+    <bpmn2:operation id="op_markCancelled" name="markCancelled" implementationRef="markCancelled"/>
+    <bpmn2:operation id="op_markPendingFinalApproval" name="markPendingFinalApproval" implementationRef="markPendingFinalApproval"/>
+    <bpmn2:operation id="op_markPendingFirstApproval" name="markPendingFirstApproval" implementationRef="markPendingFirstApproval"/>
+    <bpmn2:operation id="op_markRejected" name="markRejected" implementationRef="markRejected"/>
+    <bpmn2:operation id="op_markReturned" name="markReturned" implementationRef="markReturned"/>
+    <bpmn2:operation id="op_validateSubmission" name="validateSubmission" implementationRef="validateSubmission"/>
+  </bpmn2:interface>
+  <bpmn2:process id="caseApproval" name="Case Approval" isExecutable="true" processType="Public" drools:packageName="com.example.caseapp.process" drools:version="1.0" drools:adHoc="false">
+    <bpmn2:property id="caseId" itemSubjectRef="_LongItem" name="caseId"/>
+    <bpmn2:property id="creator" itemSubjectRef="_StringItem" name="creator"/>
+    <bpmn2:property id="decision" itemSubjectRef="_StringItem" name="decision"/>
+    <bpmn2:property id="valid" itemSubjectRef="_BooleanItem" name="valid"/>
+    <bpmn2:property id="archiveOutcome" itemSubjectRef="_StringItem" name="archiveOutcome"/>
+    <bpmn2:property id="retryDelay" itemSubjectRef="_StringItem" name="retryDelay"/>
+    <bpmn2:startEvent id="Start" name="Case created">
+      <bpmn2:outgoing>f_start</bpmn2:outgoing>
+    </bpmn2:startEvent>
+    <bpmn2:serviceTask id="Initialise" name="Create case folder" implementation="Java" operationRef="op_initialise">
+      <bpmn2:incoming>f_start</bpmn2:incoming>
+      <bpmn2:outgoing>f_init</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="Initialise_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>Initialise_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>Initialise_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:exclusiveGateway id="MergeDraft" name="" gatewayDirection="Converging">
+      <bpmn2:incoming>f_init</bpmn2:incoming>
+      <bpmn2:incoming>f_invalid</bpmn2:incoming>
+      <bpmn2:incoming>f_back_to_draft</bpmn2:incoming>
+      <bpmn2:outgoing>f_draft</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:userTask id="PrepareDraft" name="Prepare / correct draft">
+      <bpmn2:incoming>f_draft</bpmn2:incoming>
+      <bpmn2:outgoing>f_draft_done</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="PrepareDraft_TaskName" name="TaskName"/>
+        <bpmn2:dataInput id="PrepareDraft_Skippable" name="Skippable"/>
+        <bpmn2:dataInput id="PrepareDraft_ActorId" name="ActorId"/>
+        <bpmn2:dataInput id="PrepareDraft_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="PrepareDraft_decision" itemSubjectRef="_StringItem" name="decision"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>PrepareDraft_TaskName</bpmn2:dataInputRefs><bpmn2:dataInputRefs>PrepareDraft_Skippable</bpmn2:dataInputRefs><bpmn2:dataInputRefs>PrepareDraft_ActorId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>PrepareDraft_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>PrepareDraft_decision</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>PrepareDraft_TaskName</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">PrepareDraft</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">PrepareDraft_TaskName</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>PrepareDraft_Skippable</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">false</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">PrepareDraft_Skippable</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>PrepareDraft_ActorId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">#{creator}</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">PrepareDraft_ActorId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>PrepareDraft_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>PrepareDraft_decision</bpmn2:sourceRef><bpmn2:targetRef>decision</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="DraftDecision" name="Submit or cancel?" gatewayDirection="Diverging">
+      <bpmn2:incoming>f_draft_done</bpmn2:incoming>
+      <bpmn2:outgoing>f_submit</bpmn2:outgoing>
+      <bpmn2:outgoing>f_cancel</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="ValidateSubmission" name="Validate submission (Drools)" implementation="Java" operationRef="op_validateSubmission">
+      <bpmn2:incoming>f_submit</bpmn2:incoming>
+      <bpmn2:outgoing>f_validated</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="ValidateSubmission_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="ValidateSubmission_result" itemSubjectRef="_BooleanItem" name="Result"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>ValidateSubmission_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>ValidateSubmission_result</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>ValidateSubmission_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>ValidateSubmission_result</bpmn2:sourceRef><bpmn2:targetRef>valid</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:exclusiveGateway id="SubmissionValid" name="Submission valid?" gatewayDirection="Diverging">
+      <bpmn2:incoming>f_validated</bpmn2:incoming>
+      <bpmn2:outgoing>f_valid</bpmn2:outgoing>
+      <bpmn2:outgoing>f_invalid</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="MarkPendingFirst" name="Route to First Approver" implementation="Java" operationRef="op_markPendingFirstApproval">
+      <bpmn2:incoming>f_valid</bpmn2:incoming>
+      <bpmn2:outgoing>f_to_first</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkPendingFirst_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkPendingFirst_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkPendingFirst_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:userTask id="FirstApproval" name="First Approval">
+      <bpmn2:incoming>f_to_first</bpmn2:incoming>
+      <bpmn2:outgoing>f_first_done</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="FirstApproval_TaskName" name="TaskName"/>
+        <bpmn2:dataInput id="FirstApproval_Skippable" name="Skippable"/>
+        <bpmn2:dataInput id="FirstApproval_GroupId" name="GroupId"/>
+        <bpmn2:dataInput id="FirstApproval_ExcludedOwnerId" name="ExcludedOwnerId"/>
+        <bpmn2:dataInput id="FirstApproval_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="FirstApproval_decision" itemSubjectRef="_StringItem" name="decision"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>FirstApproval_TaskName</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FirstApproval_Skippable</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FirstApproval_GroupId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FirstApproval_ExcludedOwnerId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FirstApproval_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>FirstApproval_decision</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FirstApproval_TaskName</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">FirstApproval</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FirstApproval_TaskName</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FirstApproval_Skippable</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">false</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FirstApproval_Skippable</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FirstApproval_GroupId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">FIRST_APPROVER</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FirstApproval_GroupId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FirstApproval_ExcludedOwnerId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">#{creator}</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FirstApproval_ExcludedOwnerId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>FirstApproval_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>FirstApproval_decision</bpmn2:sourceRef><bpmn2:targetRef>decision</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="FirstDecision" name="First decision" gatewayDirection="Diverging">
+      <bpmn2:incoming>f_first_done</bpmn2:incoming>
+      <bpmn2:outgoing>f_first_ok</bpmn2:outgoing>
+      <bpmn2:outgoing>f_first_ret</bpmn2:outgoing>
+      <bpmn2:outgoing>f_first_rej</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="MarkPendingFinal" name="Route to Final Approver" implementation="Java" operationRef="op_markPendingFinalApproval">
+      <bpmn2:incoming>f_first_ok</bpmn2:incoming>
+      <bpmn2:outgoing>f_to_final</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkPendingFinal_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkPendingFinal_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkPendingFinal_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:userTask id="FinalApproval" name="Final Approval">
+      <bpmn2:incoming>f_to_final</bpmn2:incoming>
+      <bpmn2:outgoing>f_final_done</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="FinalApproval_TaskName" name="TaskName"/>
+        <bpmn2:dataInput id="FinalApproval_Skippable" name="Skippable"/>
+        <bpmn2:dataInput id="FinalApproval_GroupId" name="GroupId"/>
+        <bpmn2:dataInput id="FinalApproval_ExcludedOwnerId" name="ExcludedOwnerId"/>
+        <bpmn2:dataInput id="FinalApproval_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="FinalApproval_decision" itemSubjectRef="_StringItem" name="decision"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>FinalApproval_TaskName</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FinalApproval_Skippable</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FinalApproval_GroupId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FinalApproval_ExcludedOwnerId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>FinalApproval_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>FinalApproval_decision</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FinalApproval_TaskName</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">FinalApproval</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FinalApproval_TaskName</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FinalApproval_Skippable</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">false</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FinalApproval_Skippable</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FinalApproval_GroupId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">SECOND_APPROVER</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FinalApproval_GroupId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>FinalApproval_ExcludedOwnerId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">#{creator}</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">FinalApproval_ExcludedOwnerId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>FinalApproval_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>FinalApproval_decision</bpmn2:sourceRef><bpmn2:targetRef>decision</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:exclusiveGateway id="FinalDecision" name="Final decision" gatewayDirection="Diverging">
+      <bpmn2:incoming>f_final_done</bpmn2:incoming>
+      <bpmn2:outgoing>f_final_ok</bpmn2:outgoing>
+      <bpmn2:outgoing>f_final_ret</bpmn2:outgoing>
+      <bpmn2:outgoing>f_final_rej</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="LockVersions" name="Lock approved versions" implementation="Java" operationRef="op_lockApprovedVersions">
+      <bpmn2:incoming>f_final_ok</bpmn2:incoming>
+      <bpmn2:outgoing>f_locked</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="LockVersions_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>LockVersions_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>LockVersions_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:intermediateCatchEvent id="QueueArchival" name="Hand over to archive">
+      <bpmn2:incoming>f_locked</bpmn2:incoming>
+      <bpmn2:outgoing>f_queued</bpmn2:outgoing>
+      <bpmn2:timerEventDefinition id="QueueArchival_timer"><bpmn2:timeDuration xsi:type="bpmn2:tFormalExpression">PT1S</bpmn2:timeDuration></bpmn2:timerEventDefinition>
+    </bpmn2:intermediateCatchEvent>
+    <bpmn2:exclusiveGateway id="MergeArchive" name="" gatewayDirection="Converging">
+      <bpmn2:incoming>f_queued</bpmn2:incoming>
+      <bpmn2:incoming>f_retry_back</bpmn2:incoming>
+      <bpmn2:incoming>f_resolved</bpmn2:incoming>
+      <bpmn2:outgoing>f_archive</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="ArchiveDocuments" name="Archive documents" implementation="Java" operationRef="op_archiveDocuments">
+      <bpmn2:incoming>f_archive</bpmn2:incoming>
+      <bpmn2:outgoing>f_archive_done</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="ArchiveDocuments_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="ArchiveDocuments_result" itemSubjectRef="_StringItem" name="Result"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>ArchiveDocuments_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>ArchiveDocuments_result</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>ArchiveDocuments_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>ArchiveDocuments_result</bpmn2:sourceRef><bpmn2:targetRef>archiveOutcome</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:exclusiveGateway id="ArchiveResult" name="Archival successful?" gatewayDirection="Diverging">
+      <bpmn2:incoming>f_archive_done</bpmn2:incoming>
+      <bpmn2:outgoing>f_arch_ok</bpmn2:outgoing>
+      <bpmn2:outgoing>f_arch_retry</bpmn2:outgoing>
+      <bpmn2:outgoing>f_arch_esc</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="MarkArchived" name="Mark case archived" implementation="Java" operationRef="op_markArchived">
+      <bpmn2:incoming>f_arch_ok</bpmn2:incoming>
+      <bpmn2:outgoing>f_closed</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkArchived_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkArchived_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkArchived_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:endEvent id="EndClosed" name="Archived / Closed">
+      <bpmn2:incoming>f_closed</bpmn2:incoming>
+      <bpmn2:terminateEventDefinition id="EndClosed_term"/>
+    </bpmn2:endEvent>
+    <bpmn2:exclusiveGateway id="MergeReturn" name="" gatewayDirection="Converging">
+      <bpmn2:incoming>f_first_ret</bpmn2:incoming>
+      <bpmn2:incoming>f_final_ret</bpmn2:incoming>
+      <bpmn2:outgoing>f_returned</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="MarkReturned" name="Return for changes" implementation="Java" operationRef="op_markReturned">
+      <bpmn2:incoming>f_returned</bpmn2:incoming>
+      <bpmn2:outgoing>f_back_to_draft</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkReturned_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkReturned_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkReturned_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:userTask id="ResolveArchival" name="Resolve archival failure">
+      <bpmn2:incoming>f_arch_esc</bpmn2:incoming>
+      <bpmn2:outgoing>f_resolved</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="ResolveArchival_TaskName" name="TaskName"/>
+        <bpmn2:dataInput id="ResolveArchival_Skippable" name="Skippable"/>
+        <bpmn2:dataInput id="ResolveArchival_GroupId" name="GroupId"/>
+        <bpmn2:dataInput id="ResolveArchival_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:dataOutput id="ResolveArchival_decision" itemSubjectRef="_StringItem" name="decision"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>ResolveArchival_TaskName</bpmn2:dataInputRefs><bpmn2:dataInputRefs>ResolveArchival_Skippable</bpmn2:dataInputRefs><bpmn2:dataInputRefs>ResolveArchival_GroupId</bpmn2:dataInputRefs><bpmn2:dataInputRefs>ResolveArchival_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet><bpmn2:dataOutputRefs>ResolveArchival_decision</bpmn2:dataOutputRefs></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>ResolveArchival_TaskName</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">ResolveArchival</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">ResolveArchival_TaskName</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>ResolveArchival_Skippable</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">false</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">ResolveArchival_Skippable</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:targetRef>ResolveArchival_GroupId</bpmn2:targetRef><bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression">CASE_ADMIN,SECOND_APPROVER</bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">ResolveArchival_GroupId</bpmn2:to></bpmn2:assignment></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>ResolveArchival_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation><bpmn2:sourceRef>ResolveArchival_decision</bpmn2:sourceRef><bpmn2:targetRef>decision</bpmn2:targetRef></bpmn2:dataOutputAssociation>
+    </bpmn2:userTask>
+    <bpmn2:serviceTask id="MarkCancelled" name="Cancel case" implementation="Java" operationRef="op_markCancelled">
+      <bpmn2:incoming>f_cancel</bpmn2:incoming>
+      <bpmn2:outgoing>f_cancel_end</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkCancelled_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkCancelled_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkCancelled_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:endEvent id="EndCancelled" name="Cancelled">
+      <bpmn2:incoming>f_cancel_end</bpmn2:incoming>
+      <bpmn2:terminateEventDefinition id="EndCancelled_term"/>
+    </bpmn2:endEvent>
+    <bpmn2:exclusiveGateway id="MergeReject" name="" gatewayDirection="Converging">
+      <bpmn2:incoming>f_first_rej</bpmn2:incoming>
+      <bpmn2:incoming>f_final_rej</bpmn2:incoming>
+      <bpmn2:outgoing>f_rejected</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+    <bpmn2:serviceTask id="MarkRejected" name="Reject case" implementation="Java" operationRef="op_markRejected">
+      <bpmn2:incoming>f_rejected</bpmn2:incoming>
+      <bpmn2:outgoing>f_rej_end</bpmn2:outgoing>
+      <bpmn2:ioSpecification>
+        <bpmn2:dataInput id="MarkRejected_caseId" itemSubjectRef="_LongItem" name="caseId"/>
+        <bpmn2:inputSet><bpmn2:dataInputRefs>MarkRejected_caseId</bpmn2:dataInputRefs></bpmn2:inputSet>
+        <bpmn2:outputSet></bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>caseId</bpmn2:sourceRef><bpmn2:targetRef>MarkRejected_caseId</bpmn2:targetRef></bpmn2:dataInputAssociation>
+    </bpmn2:serviceTask>
+    <bpmn2:endEvent id="EndRejected" name="Rejected">
+      <bpmn2:incoming>f_rej_end</bpmn2:incoming>
+      <bpmn2:terminateEventDefinition id="EndRejected_term"/>
+    </bpmn2:endEvent>
+    <bpmn2:intermediateCatchEvent id="RetryWait" name="Wait before retry">
+      <bpmn2:incoming>f_arch_retry</bpmn2:incoming>
+      <bpmn2:outgoing>f_retry_back</bpmn2:outgoing>
+      <bpmn2:timerEventDefinition id="RetryWait_timer"><bpmn2:timeDuration xsi:type="bpmn2:tFormalExpression">#{retryDelay}</bpmn2:timeDuration></bpmn2:timerEventDefinition>
+    </bpmn2:intermediateCatchEvent>
+    <bpmn2:sequenceFlow id="f_start" sourceRef="Start" targetRef="Initialise"/>
+    <bpmn2:sequenceFlow id="f_init" sourceRef="Initialise" targetRef="MergeDraft"/>
+    <bpmn2:sequenceFlow id="f_draft" sourceRef="MergeDraft" targetRef="PrepareDraft"/>
+    <bpmn2:sequenceFlow id="f_draft_done" sourceRef="PrepareDraft" targetRef="DraftDecision"/>
+    <bpmn2:sequenceFlow id="f_submit" sourceRef="DraftDecision" targetRef="ValidateSubmission" name="Submit"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "SUBMIT".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_cancel" sourceRef="DraftDecision" targetRef="MarkCancelled" name="Cancel"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "CANCEL".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_cancel_end" sourceRef="MarkCancelled" targetRef="EndCancelled"/>
+    <bpmn2:sequenceFlow id="f_validated" sourceRef="ValidateSubmission" targetRef="SubmissionValid"/>
+    <bpmn2:sequenceFlow id="f_valid" sourceRef="SubmissionValid" targetRef="MarkPendingFirst" name="Valid"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return valid != null &amp;&amp; valid;</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_invalid" sourceRef="SubmissionValid" targetRef="MergeDraft" name="Invalid"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return valid == null || !valid;</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_to_first" sourceRef="MarkPendingFirst" targetRef="FirstApproval"/>
+    <bpmn2:sequenceFlow id="f_first_done" sourceRef="FirstApproval" targetRef="FirstDecision"/>
+    <bpmn2:sequenceFlow id="f_first_ok" sourceRef="FirstDecision" targetRef="MarkPendingFinal" name="Approve"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "APPROVE".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_first_ret" sourceRef="FirstDecision" targetRef="MergeReturn" name="Return"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "RETURN".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_first_rej" sourceRef="FirstDecision" targetRef="MergeReject" name="Reject"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "REJECT".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_to_final" sourceRef="MarkPendingFinal" targetRef="FinalApproval"/>
+    <bpmn2:sequenceFlow id="f_final_done" sourceRef="FinalApproval" targetRef="FinalDecision"/>
+    <bpmn2:sequenceFlow id="f_final_ok" sourceRef="FinalDecision" targetRef="LockVersions" name="Approve"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "APPROVE".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_final_ret" sourceRef="FinalDecision" targetRef="MergeReturn" name="Return"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "RETURN".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_final_rej" sourceRef="FinalDecision" targetRef="MergeReject" name="Reject"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "REJECT".equals(decision);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_returned" sourceRef="MergeReturn" targetRef="MarkReturned"/>
+    <bpmn2:sequenceFlow id="f_back_to_draft" sourceRef="MarkReturned" targetRef="MergeDraft"/>
+    <bpmn2:sequenceFlow id="f_rejected" sourceRef="MergeReject" targetRef="MarkRejected"/>
+    <bpmn2:sequenceFlow id="f_rej_end" sourceRef="MarkRejected" targetRef="EndRejected"/>
+    <bpmn2:sequenceFlow id="f_locked" sourceRef="LockVersions" targetRef="QueueArchival"/>
+    <bpmn2:sequenceFlow id="f_queued" sourceRef="QueueArchival" targetRef="MergeArchive"/>
+    <bpmn2:sequenceFlow id="f_archive" sourceRef="MergeArchive" targetRef="ArchiveDocuments"/>
+    <bpmn2:sequenceFlow id="f_archive_done" sourceRef="ArchiveDocuments" targetRef="ArchiveResult"/>
+    <bpmn2:sequenceFlow id="f_arch_ok" sourceRef="ArchiveResult" targetRef="MarkArchived" name="Success"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "SUCCESS".equals(archiveOutcome);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_arch_retry" sourceRef="ArchiveResult" targetRef="RetryWait" name="Retry"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "RETRY".equals(archiveOutcome);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_arch_esc" sourceRef="ArchiveResult" targetRef="ResolveArchival" name="Escalate"><bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.java.com/java">return "ESCALATE".equals(archiveOutcome);</bpmn2:conditionExpression></bpmn2:sequenceFlow>
+    <bpmn2:sequenceFlow id="f_retry_back" sourceRef="RetryWait" targetRef="MergeArchive"/>
+    <bpmn2:sequenceFlow id="f_resolved" sourceRef="ResolveArchival" targetRef="MergeArchive"/>
+    <bpmn2:sequenceFlow id="f_closed" sourceRef="MarkArchived" targetRef="EndClosed"/>
+  </bpmn2:process>
+  <bpmndi:BPMNDiagram id="caseApprovalDiagram"><bpmndi:BPMNPlane id="caseApprovalPlane" bpmnElement="caseApproval">
+    <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="40" y="184" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Initialise_di" bpmnElement="Initialise"><dc:Bounds x="110" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MergeDraft_di" bpmnElement="MergeDraft" isMarkerVisible="true"><dc:Bounds x="270" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="PrepareDraft_di" bpmnElement="PrepareDraft"><dc:Bounds x="360" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="DraftDecision_di" bpmnElement="DraftDecision" isMarkerVisible="true"><dc:Bounds x="520" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="ValidateSubmission_di" bpmnElement="ValidateSubmission"><dc:Bounds x="610" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="SubmissionValid_di" bpmnElement="SubmissionValid" isMarkerVisible="true"><dc:Bounds x="770" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkPendingFirst_di" bpmnElement="MarkPendingFirst"><dc:Bounds x="860" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="FirstApproval_di" bpmnElement="FirstApproval"><dc:Bounds x="1020" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="FirstDecision_di" bpmnElement="FirstDecision" isMarkerVisible="true"><dc:Bounds x="1180" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkPendingFinal_di" bpmnElement="MarkPendingFinal"><dc:Bounds x="1270" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="FinalApproval_di" bpmnElement="FinalApproval"><dc:Bounds x="1430" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="FinalDecision_di" bpmnElement="FinalDecision" isMarkerVisible="true"><dc:Bounds x="1590" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="LockVersions_di" bpmnElement="LockVersions"><dc:Bounds x="1680" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="QueueArchival_di" bpmnElement="QueueArchival"><dc:Bounds x="1840" y="184" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MergeArchive_di" bpmnElement="MergeArchive" isMarkerVisible="true"><dc:Bounds x="1920" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="ArchiveDocuments_di" bpmnElement="ArchiveDocuments"><dc:Bounds x="2010" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="ArchiveResult_di" bpmnElement="ArchiveResult" isMarkerVisible="true"><dc:Bounds x="2170" y="177" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkArchived_di" bpmnElement="MarkArchived"><dc:Bounds x="2260" y="170" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="EndClosed_di" bpmnElement="EndClosed"><dc:Bounds x="2420" y="184" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MergeReturn_di" bpmnElement="MergeReturn" isMarkerVisible="true"><dc:Bounds x="1385" y="40" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkReturned_di" bpmnElement="MarkReturned"><dc:Bounds x="860" y="30" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="ResolveArchival_di" bpmnElement="ResolveArchival"><dc:Bounds x="2010" y="30" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkCancelled_di" bpmnElement="MarkCancelled"><dc:Bounds x="485" y="320" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="EndCancelled_di" bpmnElement="EndCancelled"><dc:Bounds x="650" y="334" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MergeReject_di" bpmnElement="MergeReject" isMarkerVisible="true"><dc:Bounds x="1385" y="327" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="MarkRejected_di" bpmnElement="MarkRejected"><dc:Bounds x="1470" y="320" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="EndRejected_di" bpmnElement="EndRejected"><dc:Bounds x="1640" y="334" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="RetryWait_di" bpmnElement="RetryWait"><dc:Bounds x="2052" y="334" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="f_start_di" bpmnElement="f_start"><di:waypoint x="76" y="202"/><di:waypoint x="110" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_init_di" bpmnElement="f_init"><di:waypoint x="230" y="202"/><di:waypoint x="270" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_draft_di" bpmnElement="f_draft"><di:waypoint x="320" y="202"/><di:waypoint x="360" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_draft_done_di" bpmnElement="f_draft_done"><di:waypoint x="480" y="202"/><di:waypoint x="520" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_submit_di" bpmnElement="f_submit"><di:waypoint x="570" y="202"/><di:waypoint x="610" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_cancel_di" bpmnElement="f_cancel"><di:waypoint x="545" y="227"/><di:waypoint x="545" y="320"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_cancel_end_di" bpmnElement="f_cancel_end"><di:waypoint x="605" y="352"/><di:waypoint x="650" y="352"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_validated_di" bpmnElement="f_validated"><di:waypoint x="730" y="202"/><di:waypoint x="770" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_valid_di" bpmnElement="f_valid"><di:waypoint x="820" y="202"/><di:waypoint x="860" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_invalid_di" bpmnElement="f_invalid"><di:waypoint x="795" y="227"/><di:waypoint x="795" y="430"/><di:waypoint x="295" y="430"/><di:waypoint x="295" y="227"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_to_first_di" bpmnElement="f_to_first"><di:waypoint x="980" y="202"/><di:waypoint x="1020" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_first_done_di" bpmnElement="f_first_done"><di:waypoint x="1140" y="202"/><di:waypoint x="1180" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_first_ok_di" bpmnElement="f_first_ok"><di:waypoint x="1230" y="202"/><di:waypoint x="1270" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_first_ret_di" bpmnElement="f_first_ret"><di:waypoint x="1205" y="177"/><di:waypoint x="1205" y="65"/><di:waypoint x="1385" y="65"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_first_rej_di" bpmnElement="f_first_rej"><di:waypoint x="1205" y="227"/><di:waypoint x="1205" y="352"/><di:waypoint x="1385" y="352"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_to_final_di" bpmnElement="f_to_final"><di:waypoint x="1390" y="202"/><di:waypoint x="1430" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_final_done_di" bpmnElement="f_final_done"><di:waypoint x="1550" y="202"/><di:waypoint x="1590" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_final_ok_di" bpmnElement="f_final_ok"><di:waypoint x="1640" y="202"/><di:waypoint x="1680" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_final_ret_di" bpmnElement="f_final_ret"><di:waypoint x="1615" y="177"/><di:waypoint x="1615" y="65"/><di:waypoint x="1435" y="65"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_final_rej_di" bpmnElement="f_final_rej"><di:waypoint x="1615" y="227"/><di:waypoint x="1615" y="300"/><di:waypoint x="1410" y="300"/><di:waypoint x="1410" y="327"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_returned_di" bpmnElement="f_returned"><di:waypoint x="1410" y="40"/><di:waypoint x="1410" y="15"/><di:waypoint x="920" y="15"/><di:waypoint x="920" y="30"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_back_to_draft_di" bpmnElement="f_back_to_draft"><di:waypoint x="860" y="62"/><di:waypoint x="295" y="62"/><di:waypoint x="295" y="177"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_rejected_di" bpmnElement="f_rejected"><di:waypoint x="1435" y="352"/><di:waypoint x="1470" y="352"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_rej_end_di" bpmnElement="f_rej_end"><di:waypoint x="1590" y="352"/><di:waypoint x="1640" y="352"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_locked_di" bpmnElement="f_locked"><di:waypoint x="1800" y="202"/><di:waypoint x="1840" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_queued_di" bpmnElement="f_queued"><di:waypoint x="1876" y="202"/><di:waypoint x="1920" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_archive_di" bpmnElement="f_archive"><di:waypoint x="1970" y="202"/><di:waypoint x="2010" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_archive_done_di" bpmnElement="f_archive_done"><di:waypoint x="2130" y="202"/><di:waypoint x="2170" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_arch_ok_di" bpmnElement="f_arch_ok"><di:waypoint x="2220" y="202"/><di:waypoint x="2260" y="202"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_arch_retry_di" bpmnElement="f_arch_retry"><di:waypoint x="2195" y="227"/><di:waypoint x="2195" y="352"/><di:waypoint x="2088" y="352"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_arch_esc_di" bpmnElement="f_arch_esc"><di:waypoint x="2195" y="177"/><di:waypoint x="2195" y="62"/><di:waypoint x="2130" y="62"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_retry_back_di" bpmnElement="f_retry_back"><di:waypoint x="2052" y="352"/><di:waypoint x="1945" y="352"/><di:waypoint x="1945" y="227"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_resolved_di" bpmnElement="f_resolved"><di:waypoint x="2010" y="62"/><di:waypoint x="1945" y="62"/><di:waypoint x="1945" y="177"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f_closed_di" bpmnElement="f_closed"><di:waypoint x="2380" y="202"/><di:waypoint x="2420" y="202"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn2:definitions>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Users')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('users')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>User maintenance</h1>
+    <p class="sub">Users are stored in <code th:text="${csvPath}"></code>. Edits to the file are picked up automatically.</p>
+    <div class="card">
+        <table>
+            <thead><tr><th>Username</th><th>Name</th><th>E-mail</th><th>Roles</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="u : ${users}">
+                <td><b th:text="${u.username()}"></b></td>
+                <td th:text="${u.fullName()}"></td>
+                <td th:text="${u.email()}"></td>
+                <td><span class="pill" th:each="r : ${u.roles()}" th:text="${r.label}"></span></td>
+                <td><span class="status" th:classappend="${u.enabled()} ? 'st-closed' : 'st-bad'" th:text="${u.enabled()} ? 'Enabled' : 'Disabled'"></span></td>
+                <td><a class="btn small" th:href="@{/admin/users/{u}(u=${u.username()})}">Edit</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <form class="card" method="post" th:action="@{/admin/users}">
+        <h2>Add user</h2>
+        <div class="grid g2">
+            <div><label>Username *</label><input type="text" name="username" required pattern="[a-z0-9._-]{3,40}" title="3-40 lowercase letters, digits, . _ -"></div>
+            <div><label>Initial password *</label><input type="password" name="password" required minlength="8" autocomplete="new-password"></div>
+            <div><label>Full name</label><input type="text" name="fullName"></div>
+            <div><label>E-mail</label><input type="email" name="email"></div>
+        </div>
+        <label>Roles *</label>
+        <div class="row"><label th:each="r : ${roles}" style="font-weight:400;color:var(--ink);margin:0 12px 0 0">
+            <input type="checkbox" name="roles" th:value="${r}"> <span th:text="${r.label}"></span></label></div>
+        <label style="font-weight:400;color:var(--ink)"><input type="checkbox" name="enabled" value="true" checked> Enabled</label>
+        <div style="margin-top:12px"><button class="btn primary" type="submit">Create user</button></div>
+    </form>
+</main>
+</body>
+</html>

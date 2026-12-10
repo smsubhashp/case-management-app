@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${c.caseNumber})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('cases')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+            <h1><span th:text="${c.caseNumber}"></span> · <span th:text="${c.title}"></span></h1>
+            <p class="sub">
+                <span class="status" th:classappend="${c.status.cssClass()}" th:text="${c.status.label}"></span>
+                <span class="muted" th:text="${c.status.description}"></span>
+                <span class="pill" th:if="${c.locked}">🔒 Approved versions locked</span>
+            </p>
+        </div>
+        <div class="muted small" style="text-align:right">
+            Folder <code th:text="${c.folderPath}"></code><br>
+            Created by <b th:text="${c.createdBy}"></b> · <span th:text="${@fmt.dt(c.createdAt)}"></span><br>
+            Submission round <b th:text="${c.submissionRound}"></b>
+        </div>
+    </div>
+
+    <div class="card" th:with="st=${c.status.stage()}">
+        <div class="steps" th:if="${st >= 0}">
+            <span th:classappend="${st > 0} ? 'done' : (${st == 0} ? 'cur')">1 · Draft</span>
+            <span th:classappend="${st > 1} ? 'done' : (${st == 1} ? 'cur')">2 · First approval</span>
+            <span th:classappend="${st > 2} ? 'done' : (${st == 2} ? 'cur')">3 · Final approval</span>
+            <span th:classappend="${st > 3} ? 'done' : (${st == 3} ? 'cur')">4 · Archival</span>
+            <span th:classappend="${st > 4} ? 'done'">5 · Closed</span>
+        </div>
+        <p th:if="${st < 0}" class="muted" style="margin:0">This case has ended: <b th:text="${c.status.label}"></b>.</p>
+        <p class="muted small" style="margin:8px 0 0">
+            jBPM process <code th:text="${c.processInstanceId ?: 'none'}"></code>
+            <span th:if="${!steps.isEmpty()}"> · waiting in: <b th:each="s,i : ${steps}" th:text="${s} + (${i.last} ? '' : ', ')"></b></span>
+            <span th:if="${steps.isEmpty() and c.processInstanceId != null}"> · completed</span>
+            <span th:if="${c.currentAssignee}"> · assigned to <b th:text="${c.currentAssignee}"></b></span>
+        </p>
+    </div>
+
+    <div class="grid g-side">
+        <div>
+            <!-- ================= Documents (case folder) ================= -->
+            <div class="card">
+                <h2>Case folder · documents</h2>
+                <table th:if="${!c.documents.isEmpty()}">
+                    <thead><tr><th>Document</th><th>Type</th><th>Current</th><th>Last change</th><th></th></tr></thead>
+                    <tbody>
+                    <th:block th:each="d : ${c.documents}">
+                        <tr th:with="cur=${d.current().orElse(null)}">
+                            <td><b th:text="${d.name}"></b><br><span class="muted small" th:if="${cur}" th:text="${cur.originalFilename + ' · ' + @fmt.size(cur.sizeBytes)}"></span></td>
+                            <td><span class="pill" th:text="${d.docType.label}"></span></td>
+                            <td class="num">v<span th:text="${d.currentVersion}"></span></td>
+                            <td class="small" th:if="${cur}"><span th:text="${cur.createdBy}"></span><br><span class="muted" th:text="${@fmt.dt(cur.createdAt)}"></span></td>
+                            <td class="actions" style="white-space:nowrap">
+                                <a class="btn small" th:if="${cur != null and cur.text}" th:href="@{/cases/{id}/documents/{d}/versions/{v}(id=${c.id},d=${d.id},v=${d.currentVersion},inline=true)}" target="_blank">View</a>
+                                <a class="btn small" th:href="@{/cases/{id}/documents/{d}/versions/{v}(id=${c.id},d=${d.id},v=${d.currentVersion})}">Download</a>
+                                <a class="btn small" th:if="${can['EDIT']}" th:href="@{/cases/{id}/documents/{d}/edit(id=${c.id},d=${d.id})}">Edit / new version</a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="5" style="padding-top:0">
+                                <details>
+                                    <summary class="small">Version history (<span th:text="${d.versions.size()}"></span>)</summary>
+                                    <table>
+                                        <tr th:each="v : ${d.versions}">
+                                            <td class="num">v<span th:text="${v.versionNumber}"></span></td>
+                                            <td class="small" th:text="${v.createdBy}"></td>
+                                            <td class="small muted" th:text="${@fmt.dt(v.createdAt)}"></td>
+                                            <td class="small" th:text="${v.changeNote}"></td>
+                                            <td class="small muted" title="SHA-256"><code th:text="${@fmt.shortHash(v.sha256)}"></code></td>
+                                            <td><a class="small" th:href="@{/cases/{id}/documents/{d}/versions/{n}(id=${c.id},d=${d.id},n=${v.versionNumber})}">download</a></td>
+                                        </tr>
+                                    </table>
+                                </details>
+                            </td>
+                        </tr>
+                    </th:block>
+                    </tbody>
+                </table>
+                <p class="empty" th:if="${c.documents.isEmpty()}">The folder is empty. Add the primary draft to be able to submit.</p>
+
+                <details th:if="${can['EDIT']}" style="margin-top:12px">
+                    <summary>+ Add document to folder</summary>
+                    <form method="post" th:action="@{/cases/{id}/documents(id=${c.id})}" enctype="multipart/form-data">
+                        <div class="grid g2">
+                            <div><label>Name</label><input type="text" name="name" placeholder="e.g. Contract draft"></div>
+                            <div><label>Type</label><select name="docType">
+                                <option th:each="t : ${docTypes}" th:value="${t}" th:text="${t.label}"></option></select></div>
+                        </div>
+                        <label>Upload file</label><input type="file" name="file">
+                        <label>…or write it</label><textarea name="text" placeholder="Document text (Markdown / plain text)"></textarea>
+                        <label>Note</label><input type="text" name="note" maxlength="500">
+                        <div style="margin-top:12px"><button class="btn primary" type="submit">Add document</button></div>
+                    </form>
+                </details>
+            </div>
+
+            <!-- ================= Metadata ================= -->
+            <div class="card">
+                <h2>Case metadata</h2>
+                <div class="kv" th:unless="${can['EDIT']}">
+                    <div>Title</div><div th:text="${c.title}"></div>
+                    <div>Subject / party</div><div th:text="${c.subjectParty ?: '—'}"></div>
+                    <div>Category</div><div th:text="${c.category ?: '—'}"></div>
+                    <div>Priority</div><div th:text="${c.priority ?: '—'}"></div>
+                    <div>Due date</div><div th:text="${c.dueDate ?: '—'}"></div>
+                    <div>First approver</div><div th:text="${c.firstApprover ?: 'Any First Approver'}"></div>
+                    <div>Final approver</div><div th:text="${c.secondApprover ?: 'Any Second Approver'}"></div>
+                    <div>Description</div><div th:text="${c.description ?: '—'}" style="white-space:pre-wrap"></div>
+                    <div>Archive reference</div><div th:text="${c.archiveReference ?: '—'}"></div>
+                </div>
+                <form th:if="${can['EDIT']}" method="post" th:action="@{/cases/{id}/metadata(id=${c.id})}">
+                    <div class="grid g2">
+                        <div><label>Title *</label><input type="text" name="title" th:value="${c.title}" required></div>
+                        <div><label>Subject / party *</label><input type="text" name="subjectParty" th:value="${c.subjectParty}"></div>
+                        <div><label>Category *</label><select name="category"><option value="">— select —</option>
+                            <option th:each="x : ${categories}" th:value="${x}" th:text="${x}" th:selected="${x == c.category}"></option></select></div>
+                        <div><label>Priority *</label><select name="priority"><option value="">— select —</option>
+                            <option th:each="x : ${priorities}" th:value="${x}" th:text="${x}" th:selected="${x == c.priority}"></option></select></div>
+                        <div><label>Due date</label><input type="date" name="dueDate" th:value="${c.dueDate}"></div>
+                        <div></div>
+                        <div><label>First approver</label><select name="firstApprover"><option value="">Any First Approver</option>
+                            <option th:each="u : ${firstApprovers}" th:value="${u.username()}" th:text="${u.fullName() + ' (' + u.username() + ')'}" th:selected="${u.username() == c.firstApprover}"></option></select></div>
+                        <div><label>Final approver</label><select name="secondApprover"><option value="">Any Second Approver</option>
+                            <option th:each="u : ${secondApprovers}" th:value="${u.username()}" th:text="${u.fullName() + ' (' + u.username() + ')'}" th:selected="${u.username() == c.secondApprover}"></option></select></div>
+                    </div>
+                    <label>Description</label><textarea name="description" th:text="${c.description}"></textarea>
+                    <div style="margin-top:12px"><button class="btn" type="submit">Save metadata</button></div>
+                </form>
+            </div>
+
+            <!-- ================= Audit ================= -->
+            <div class="card">
+                <h2>Audit trail</h2>
+                <ul class="timeline">
+                    <li th:each="a : ${audit}">
+                        <div class="when"><span th:text="${@fmt.dt(a.timestamp)}"></span> · <b th:text="${a.actor}"></b> · <code th:text="${a.action}"></code></div>
+                        <div class="small" th:text="${a.details}"></div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div>
+            <!-- ================= Actions ================= -->
+            <div class="card">
+                <h2>Actions</h2>
+                <p class="muted small">Buttons appear when the BPMN process has an open task for you <b>and</b> the Drools rules allow the action.</p>
+
+                <form th:if="${can['SUBMIT']}" method="post" th:action="@{/cases/{id}/submit(id=${c.id})}" style="margin-bottom:12px">
+                    <button class="btn primary" type="submit" style="width:100%"
+                            th:text="${c.status.name() == 'RETURNED_FOR_CHANGES'} ? 'Resubmit to First Approver' : 'Submit to First Approver'">Submit</button>
+                </form>
+
+                <th:block th:if="${can['APPROVE'] or can['RETURN'] or can['REJECT']}">
+                    <form method="post" th:action="@{/cases/{id}/approve(id=${c.id})}" id="decisionForm">
+                        <label>Comment <span class="muted">(required to return or reject)</span></label>
+                        <textarea name="comment" id="decisionComment" maxlength="2000"></textarea>
+                        <div class="row" style="margin-top:10px">
+                            <button th:if="${can['APPROVE']}" class="btn ok" type="submit"
+                                    th:text="${c.status.name() == 'PENDING_FINAL_APPROVAL'} ? 'Final approve & archive' : 'Approve'">Approve</button>
+                            <button th:if="${can['RETURN']}" class="btn" type="submit" th:formaction="@{/cases/{id}/return(id=${c.id})}">Return for changes</button>
+                            <button th:if="${can['REJECT']}" class="btn danger" type="submit" th:formaction="@{/cases/{id}/reject(id=${c.id})}">Reject</button>
+                        </div>
+                    </form>
+                </th:block>
+
+                <form th:if="${can['RETRY_ARCHIVE']}" method="post" th:action="@{/cases/{id}/retry-archive(id=${c.id})}" style="margin-top:12px">
+                    <button class="btn primary" type="submit" style="width:100%">Retry archival now</button>
+                </form>
+
+                <details th:if="${can['CANCEL']}" style="margin-top:14px">
+                    <summary class="small">Cancel this case</summary>
+                    <form method="post" th:action="@{/cases/{id}/cancel(id=${c.id})}">
+                        <label>Reason</label><input type="text" name="comment" maxlength="500">
+                        <div style="margin-top:8px"><button class="btn danger small" type="submit">Cancel case</button></div>
+                    </form>
+                </details>
+
+                <p class="empty" th:unless="${can['SUBMIT'] or can['APPROVE'] or can['RETURN'] or can['REJECT'] or can['RETRY_ARCHIVE'] or can['CANCEL'] or can['EDIT']}">
+                    No actions available to you at this stage.</p>
+            </div>
+
+            <!-- ================= Approvals ================= -->
+            <div class="card">
+                <h2>Approval history</h2>
+                <ul class="timeline" th:if="${!c.approvals.isEmpty()}">
+                    <li th:each="a : ${c.approvals}">
+                        <div class="when"><span th:text="${@fmt.dt(a.decidedAt)}"></span> · round <span th:text="${a.round}"></span></div>
+                        <b th:text="${a.stage.name() == 'FIRST' ? 'First approver' : 'Final approver'}"></b>
+                        <span th:text="${a.actor}"></span> →
+                        <span class="status" th:classappend="${a.decision.name() == 'APPROVED'} ? 'st-closed' : (${a.decision.name() == 'REJECTED'} ? 'st-bad' : 'st-draft')"
+                              th:text="${a.decision}"></span>
+                        <div class="small" th:if="${a.comment}" th:text="'“' + ${a.comment} + '”'"></div>
+                        <div class="small muted">Reviewed versions: <code th:text="${a.reviewedVersions}"></code></div>
+                    </li>
+                </ul>
+                <p class="empty" th:if="${c.approvals.isEmpty()}">No decisions yet.</p>
+            </div>
+
+            <!-- ================= Archive ================= -->
+            <div class="card" th:if="${!archives.isEmpty()}">
+                <h2>Archival</h2>
+                <div th:each="r : ${archives}" style="margin-bottom:10px">
+                    <div class="kv small">
+                        <div>Status</div><div><span class="status" th:classappend="${r.status.name() == 'SUCCESS'} ? 'st-closed' : (${r.status.name() == 'ESCALATED'} ? 'st-bad' : 'st-pending')" th:text="${r.status}"></span></div>
+                        <div>Attempts</div><div th:text="${r.attempts}"></div>
+                        <div>Idempotency key</div><div><code th:text="${r.idempotencyKey}"></code></div>
+                        <div>Archive ref</div><div th:text="${r.externalReference ?: '—'}"></div>
+                        <div>Confirmed</div><div th:text="${@fmt.dt(r.confirmedAt)}"></div>
+                        <div th:if="${r.nextAttemptAt}">Next retry</div><div th:if="${r.nextAttemptAt}" th:text="${@fmt.dt(r.nextAttemptAt)}"></div>
+                        <div th:if="${r.lastError}">Last error</div><div th:if="${r.lastError}" style="color:var(--bad)" th:text="${r.lastError}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

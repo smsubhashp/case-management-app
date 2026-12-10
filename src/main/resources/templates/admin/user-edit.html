@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Edit user')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('users')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <p class="muted"><a th:href="@{/admin/users}">← Users</a></p>
+    <h1 th:text="'Edit ' + ${u.username()}"></h1>
+    <div class="grid g2">
+        <form class="card" method="post" th:action="@{/admin/users/{n}(n=${u.username()})}">
+            <h2>Details and roles</h2>
+            <label>Full name</label><input type="text" name="fullName" th:value="${u.fullName()}">
+            <label>E-mail</label><input type="email" name="email" th:value="${u.email()}">
+            <label>Roles</label>
+            <div th:each="r : ${roles}"><label style="font-weight:400;color:var(--ink);margin:4px 0">
+                <input type="checkbox" name="roles" th:value="${r}" th:checked="${u.hasRole(r)}"> <span th:text="${r.label}"></span></label></div>
+            <label style="font-weight:400;color:var(--ink)"><input type="checkbox" name="enabled" value="true" th:checked="${u.enabled()}"> Enabled</label>
+            <div style="margin-top:12px"><button class="btn primary" type="submit">Save</button></div>
+        </form>
+        <div>
+            <form class="card" method="post" th:action="@{/admin/users/{n}/password(n=${u.username()})}">
+                <h2>Reset password</h2>
+                <label>New password</label><input type="password" name="newPassword" required minlength="8" autocomplete="new-password">
+                <div style="margin-top:12px"><button class="btn" type="submit">Reset password</button></div>
+            </form>
+            <form class="card" method="post" th:action="@{/admin/users/{n}/delete(n=${u.username()})}">
+                <h2>Delete user</h2>
+                <p class="muted small">Removes the row from users.csv. Their history in cases and the audit log is kept. Prefer disabling.</p>
+                <button class="btn danger" type="submit">Delete user</button>
+            </form>
+        </div>
+    </div>
+</main>
+</body>
+</html>

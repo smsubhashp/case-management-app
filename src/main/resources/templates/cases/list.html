@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cases')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('cases')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>Cases</h1>
+    <p class="sub">Search and filter the cases you are allowed to see.</p>
+    <form class="card" method="get" th:action="@{/cases}">
+        <div class="grid g3">
+            <div><label>Case ID / title / subject</label><input type="text" name="q" th:value="${q}"></div>
+            <div><label>Status</label>
+                <select name="status"><option value="">Any</option>
+                    <option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == status}"></option>
+                </select></div>
+            <div><label>Archival</label>
+                <select name="archived"><option value="">Any</option>
+                    <option value="true" th:selected="${archived == true}">Archived</option>
+                    <option value="false" th:selected="${archived == false}">Not archived</option></select></div>
+            <div><label>Owner (username)</label><input type="text" name="owner" th:value="${owner}"></div>
+            <div><label>Assigned approver (username)</label><input type="text" name="approver" th:value="${approver}"></div>
+            <div class="grid g2" style="gap:10px">
+                <div><label>Created from</label><input type="date" name="from" th:value="${from}"></div>
+                <div><label>to</label><input type="date" name="to" th:value="${to}"></div>
+            </div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="btn primary" type="submit">Search</button>
+            <a class="btn" th:href="@{/cases}">Clear</a></div>
+    </form>
+    <div class="card">
+        <table th:if="${!cases.isEmpty()}">
+            <thead><tr><th>Case</th><th>Title</th><th>Category</th><th>Priority</th><th>Status</th><th>Owner</th><th>Approvers</th><th>Created</th><th>Archive ref</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${cases}">
+                <td><a th:href="@{/cases/{id}(id=${c.id})}" th:text="${c.caseNumber}"></a></td>
+                <td th:text="${c.title}"></td>
+                <td th:text="${c.category}"></td>
+                <td th:text="${c.priority}"></td>
+                <td><span class="status" th:classappend="${c.status.cssClass()}" th:text="${c.status.label}"></span></td>
+                <td th:text="${c.createdBy}"></td>
+                <td class="small" th:text="${(c.firstApprover ?: 'any') + ' / ' + (c.secondApprover ?: 'any')}"></td>
+                <td class="num small" th:text="${@fmt.dt(c.createdAt)}"></td>
+                <td class="small" th:text="${c.archiveReference ?: '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="empty" th:if="${cases.isEmpty()}">No cases match.</p>
+    </div>
+</main>
+</body>
+</html>

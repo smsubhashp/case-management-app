@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('My Work')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('home')}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>My Work</h1>
+    <p class="sub">Roles: <span class="pill" th:each="r : ${me.roles()}" th:text="${r.label}"></span></p>
+
+    <div class="grid g-side">
+        <div>
+            <div class="card">
+                <h2>Waiting for my action <span class="pill" th:text="${queue.size()}"></span></h2>
+                <table th:if="${!queue.isEmpty()}">
+                    <thead><tr><th>Task</th><th>Case</th><th>Title</th><th>Status</th><th>Owner</th><th>Due</th></tr></thead>
+                    <tbody>
+                    <tr th:each="q : ${queue}" th:with="c=${q.caseFile()}">
+                        <td><b th:text="${q.task().label()}"></b></td>
+                        <td><a th:href="@{/cases/{id}(id=${c.id})}" th:text="${c.caseNumber}"></a></td>
+                        <td th:text="${c.title}"></td>
+                        <td><span class="status" th:classappend="${c.status.cssClass()}" th:text="${c.status.label}"></span></td>
+                        <td th:text="${c.createdBy}"></td>
+                        <td class="num" th:text="${c.dueDate != null ? #temporals.format(c.dueDate,'dd MMM yyyy') : '—'}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+                <p class="empty" th:if="${queue.isEmpty()}">Nothing waiting for you.</p>
+                <a sec:authorize="hasRole('CASE_ADMIN')" class="btn primary" th:href="@{/cases/new}">+ New case</a>
+            </div>
+            <div class="card">
+                <h2>Recently updated cases I can see</h2>
+                <table th:if="${!recent.isEmpty()}">
+                    <thead><tr><th>Case</th><th>Title</th><th>Status</th><th>Owner</th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${recent}">
+                        <td><a th:href="@{/cases/{id}(id=${c.id})}" th:text="${c.caseNumber}"></a></td>
+                        <td th:text="${c.title}"></td>
+                        <td><span class="status" th:classappend="${c.status.cssClass()}" th:text="${c.status.label}"></span></td>
+                        <td th:text="${c.createdBy}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+                <p class="empty" th:if="${recent.isEmpty()}">No cases yet.</p>
+            </div>
+        </div>
+        <div class="card">
+            <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">Notifications</h2>
+                <form th:action="@{/notifications/read}" method="post" th:if="${unreadCount > 0}">
+                    <button class="btn small" type="submit">Mark all read</button></form>
+            </div>
+            <ul class="timeline" style="margin-top:12px">
+                <li th:each="n : ${notifications}" th:style="${n.readFlag} ? 'opacity:.6'">
+                    <div class="when" th:text="${@fmt.dt(n.createdAt)}"></div>
+                    <a th:if="${n.caseId}" th:href="@{/cases/{id}(id=${n.caseId})}" th:text="${n.message}"></a>
+                    <span th:unless="${n.caseId}" th:text="${n.message}"></span>
+                </li>
+            </ul>
+            <p class="empty" th:if="${notifications.isEmpty()}">No notifications.</p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

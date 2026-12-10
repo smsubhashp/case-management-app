@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Error')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: nav('')}"></header>
+<main>
+    <div class="card">
+        <h1>Something went wrong</h1>
+        <p th:text="${message}">Error</p>
+        <a class="btn" th:href="@{/}">Back to My Work</a>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Cloudflare Tunnel: outbound-only connection from the cluster to Cloudflare. No public IP, no open ports, no ingress.
+# Secret "cloudflare-tunnel" (key: token) is created by deploy.ps1 -TunnelToken.
+# In the Cloudflare dashboard the tunnel's Public Hostname must point to:  http://case-app.case-mgmt.svc.cluster.local:80
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: case-mgmt
+spec:
+  replicas: 2                       # two connectors for availability
+  selector:
+    matchLabels: { app: cloudflared }
+  template:
+    metadata:
+      labels: { app: cloudflared }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 65532 }
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:latest
+          args: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom: { secretKeyRef: { name: cloudflare-tunnel, key: token } }
+          livenessProbe:
+            httpGet: { path: /ready, port: 2000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
